@@ -11,7 +11,7 @@ load_dotenv()
 mcp=FastMCP("AI RESEARCH ASSISTANT")
 
 @mcp.tool
-def get_info(topic:str,max_paper:int=10)->list[dict]:
+def get_info(topic:str,max_paper:int=5)->list[dict]:
     """Search arXiv for papers on a topic. Returns a list of papers with
     id, title, authors, published date and a short summary."""
     return get_research(topic, max_paper)

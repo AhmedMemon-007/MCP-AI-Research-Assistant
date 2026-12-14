@@ -8,20 +8,20 @@ It has three parts:
 - **Web app** (`app.py`): a Streamlit page that calls the server's tools and uses a local LLM to answer.
 - **Terminal client** (`client.py`): the same flow as the web app, built as a LangGraph workflow that runs in the terminal.
 
-Everything runs on your own machine: PostgreSQL + pgvector for storage, a local embedding model, and a local LLM through Ollama.
+The embedding model and the LLM (through Ollama) run on your own machine. The database is PostgreSQL + pgvector, either installed locally or hosted online on [Neon](https://neon.tech).
 
 ---
 
 ## Features
 
-- Search arXiv by topic (10 papers by default)
+- Search arXiv by topic (5 papers by default)
 - Pick which papers to use
 - Download the PDFs and split them into chunks
 - Store chunk embeddings in PostgreSQL with pgvector
 - Find the chunks closest in meaning to your question
 - Answer with a local LLM, using only the retrieved text
 - Improve the answer with your feedback, as many times as you want
-- Erase all data when you exit
+- Erase all data with one click (web app) or on exit (terminal)
 
 ---
 
@@ -36,7 +36,7 @@ Everything runs on your own machine: PostgreSQL + pgvector for storage, a local 
 | PDF loading | PyMuPDF (`PyMuPDFLoader`) |
 | Text splitting | `RecursiveCharacterTextSplitter` (1000 chars, 200 overlap) |
 | Embeddings | `sentence-transformers/all-MiniLM-L6-v2` (384 dimensions, runs locally) |
-| Vector database | PostgreSQL + pgvector |
+| Vector database | PostgreSQL + pgvector (local or Neon) |
 | LLM | `qwen2.5:1.5b` via Ollama (runs locally) |
 
 ---
@@ -54,6 +54,7 @@ AI Research MCP Server/
 ├── search.py           # Finds the chunks closest to a question
 ├── create_db.py        # Creates the database and tables, and clears all data
 ├── requirements.txt
+├── FlowChart.pdf       # Flowchart of the app and how the parts connect
 ├── .env                # Your database URL (not committed)
 └── research_papers/    # Downloaded PDFs (created at runtime)
 ```
@@ -62,7 +63,7 @@ AI Research MCP Server/
 
 ## Database
 
-Database name: `vectordb`
+Database name: `vectordb` locally, or `neondb` on Neon. Both have the same two tables.
 
 **`papers`**: one row per paper found on arXiv
 
@@ -93,7 +94,7 @@ Database name: `vectordb`
 
 | Tool | Input | What it does |
 |---|---|---|
-| `get_info` | `topic`, `max_paper` (default 10) | Searches arXiv, saves the papers to `papers`, returns id, title, authors, date and a short summary |
+| `get_info` | `topic`, `max_paper` (default 5) | Searches arXiv, saves the papers to `papers`, returns id, title, authors, date and a short summary |
 | `download_papers` | `paper_id` | Downloads one paper's PDF into `research_papers/` |
 | `vectorise_docs` | `folder` | Chunks and embeds every downloaded paper that has no chunks yet |
 | `search_docs` | `question`, `paper_ids` | Returns the text chunks most related to the question, only from the given papers |
@@ -104,12 +105,13 @@ Database name: `vectordb`
 ## Requirements
 
 - Python 3.11+
-- PostgreSQL **18** (or another version where pgvector builds)
-- pgvector extension installed in that PostgreSQL
 - Ollama
 - Git
+- **One** of these databases:
+  - **Neon** (online, free): pgvector is already included, so nothing to install
+  - **Local PostgreSQL 18** with the pgvector extension
 
-> **Note:** At the time of writing, pgvector did not build against PostgreSQL 19 on Windows. Use PostgreSQL 18.
+> **Note:** At the time of writing, pgvector did not build against PostgreSQL 19 on Windows. If you use a local database, use PostgreSQL 18.
 
 ---
 
@@ -123,7 +125,17 @@ myenv\Scripts\activate
 pip install -r requirements.txt
 ```
 
-### 2. Install pgvector (Windows)
+### 2. Set up the database
+
+**Option A: Neon (easiest)**
+
+1. Sign up at [neon.tech](https://neon.tech) and create a project (choose a US region if you plan to deploy on Streamlit Cloud).
+2. Click **Connect** and copy the connection string.
+
+No other setup is needed. The tables are created automatically.
+
+**Option B: Local PostgreSQL 18 + pgvector (Windows)**
+
 
 You need Visual Studio 2022 with **"Desktop development with C++"** installed.
 
@@ -145,13 +157,23 @@ ollama pull qwen2.5:1.5b
 
 ### 4. Create the `.env` file
 
+For **Neon**, paste your connection string:
+
+```
+DATABASE_URL=postgresql://USER:PASSWORD@ep-xxxx.us-east-1.aws.neon.tech/neondb?sslmode=require
+```
+
+For **local PostgreSQL**:
+
 ```
 DATABASE_URL=postgresql://postgres:YOUR_PASSWORD@localhost:5433/vectordb
 ```
 
 Use the port of your PostgreSQL 18 install. You can find it in `C:\Program Files\PostgreSQL\18\data\postgresql.conf`.
 
-You do **not** need to create the database yourself. `server.py` creates `vectordb` and the tables when it starts.
+You do **not** need to create tables yourself. When `server.py` starts:
+- `create_database()` checks whether it can connect. If it can (for example on Neon), it does nothing. If not, it creates `vectordb` on your local PostgreSQL.
+- `create_table()` turns on pgvector and creates the two tables.
 
 ---
 
@@ -209,12 +231,14 @@ Use `python server.py`, not `fastmcp run`. The database and tables are only crea
 
 ## Flowchart
 
-See [`flowchart.pdf`](flowchart.pdf).
+See [`FlowChart.pdf`](FlowChart.pdf). Page 1 shows the web app flow, and page 2 shows how the parts connect.
 
 ---
 
 ## Notes
 
 - The embedding model and the LLM both run locally, so no API key is needed.
+- Never commit `.env`. It contains your database password and is listed in `.gitignore`.
 - The warning about `HF_TOKEN` is only about download speed for the embedding model, and it can be ignored.
+- Every tool call starts `server.py`, which first makes sure the database and tables exist. So the tables are created again automatically after `clear_data`.
 - `clear_data` deletes everything. It runs when you click **Clear all data** in the web app, or type `exit` in the terminal client.

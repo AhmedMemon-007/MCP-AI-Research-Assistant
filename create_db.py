@@ -7,7 +7,14 @@ load_dotenv()
 DATABASE_URL = os.getenv("DATABASE_URL")
 
 def create_database():
-    # connect to the default "postgres" database to create "vectordb"
+    # if we can connect, the database already exists (e.g. on Neon)
+    try:
+        with psycopg.connect(DATABASE_URL):
+            return
+    except psycopg.OperationalError:
+        pass
+
+    # otherwise connect to the default "postgres" database to create "vectordb"
     admin_url = DATABASE_URL.rsplit("/", 1)[0] + "/postgres"
 
     with psycopg.connect(admin_url, autocommit=True) as conn:
@@ -49,4 +56,5 @@ def clear_all():
     with psycopg.connect(DATABASE_URL) as conn:
         conn.execute("DROP TABLE IF EXISTS paper_chunks, papers")
 
-    shutil.rmtree("research_papers", ignore_errors=True)
+    if os.path.exists("research_papers"):
+        shutil.rmtree("research_papers")
