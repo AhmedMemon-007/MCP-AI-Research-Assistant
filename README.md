@@ -2,10 +2,11 @@
 
 A local research assistant that finds papers on arXiv, lets you pick the ones you want, downloads them, and answers your questions using only the text of those papers.
 
-It has two parts:
+It has three parts:
 
 - **MCP server** (`server.py`): the toolbox. It searches arXiv, downloads PDFs, creates embeddings, searches them, and clears data.
-- **MCP client** (`client.py`): the brain. It is a LangGraph workflow that talks to you, calls the server's tools, and uses a local LLM to answer.
+- **Web app** (`app.py`): a Streamlit page that calls the server's tools and uses a local LLM to answer.
+- **Terminal client** (`client.py`): the same flow as the web app, built as a LangGraph workflow that runs in the terminal.
 
 Everything runs on your own machine: PostgreSQL + pgvector for storage, a local embedding model, and a local LLM through Ollama.
 
@@ -29,7 +30,8 @@ Everything runs on your own machine: PostgreSQL + pgvector for storage, a local 
 | Part | Tool |
 |---|---|
 | MCP server / client | FastMCP |
-| Workflow | LangGraph |
+| Web interface | Streamlit |
+| Terminal workflow | LangGraph |
 | Paper search | `arxiv` Python package |
 | PDF loading | PyMuPDF (`PyMuPDFLoader`) |
 | Text splitting | `RecursiveCharacterTextSplitter` (1000 chars, 200 overlap) |
@@ -44,7 +46,8 @@ Everything runs on your own machine: PostgreSQL + pgvector for storage, a local 
 ```
 AI Research MCP Server/
 ├── server.py           # MCP server: defines the 5 tools, creates DB and tables on start
-├── client.py           # LangGraph client: the full question-answer workflow
+├── app.py              # Streamlit web app: the full question-answer flow in the browser
+├── client.py           # LangGraph terminal client: the same flow in the terminal
 ├── get_paper.py        # Searches arXiv and saves paper info to the "papers" table
 ├── download.py         # Downloads a paper's PDF into research_papers/
 ├── add_embeddings.py   # Splits PDFs into chunks and saves chunk embeddings
@@ -154,11 +157,25 @@ You do **not** need to create the database yourself. `server.py` creates `vector
 
 ## Usage
 
+Both options start `server.py` by themselves. You don't need to run it separately.
+
+### Option 1: Web app (Streamlit)
+
+```powershell
+streamlit run app.py
+```
+
+1. Type a topic and click **Search papers**
+2. Tick the papers you want and click **Download and process**
+3. Type a question and click **Ask**
+4. Type feedback and click **Improve answer**, as many times as you want
+5. Click **Clear all data** to delete everything and start again
+
+### Option 2: Terminal client
+
 ```powershell
 python client.py
 ```
-
-The client starts `server.py` by itself. Then:
 
 1. **Topic:** type a research topic, for example `retrieval augmented generation`
 2. **Pick papers:** type the numbers, for example `1,3`
@@ -192,7 +209,7 @@ Use `python server.py`, not `fastmcp run`. The database and tables are only crea
 
 ## Flowchart
 
-See [`flowchart.md`](flowchart.pdf).
+See [`flowchart.pdf`](flowchart.pdf).
 
 ---
 
@@ -200,4 +217,4 @@ See [`flowchart.md`](flowchart.pdf).
 
 - The embedding model and the LLM both run locally, so no API key is needed.
 - The warning about `HF_TOKEN` is only about download speed for the embedding model, and it can be ignored.
-- `clear_data` deletes everything. Each run of `client.py` starts with empty tables.
+- `clear_data` deletes everything. It runs when you click **Clear all data** in the web app, or type `exit` in the terminal client.
