@@ -11,6 +11,8 @@ It has three parts:
 The embedding model and the LLM are both free Hugging Face models that run inside the app itself, so no API key is needed. The database is PostgreSQL + pgvector, either installed locally or hosted online on [Neon](https://neon.tech). The web app can be deployed for free on Streamlit Community Cloud.
 
 ---
+URL= https://mcp-ai-research-assistant.streamlit.app/
+---
 
 ## Features
 
