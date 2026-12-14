@@ -5,10 +5,10 @@ A local research assistant that finds papers on arXiv, lets you pick the ones yo
 It has three parts:
 
 - **MCP server** (`server.py`): the toolbox. It searches arXiv, downloads PDFs, creates embeddings, searches them, and clears data.
-- **Web app** (`app.py`): a Streamlit page that calls the server's tools and uses a local LLM to answer.
+- **Web app** (`app.py`): a Streamlit page that calls the server's tools and uses a small LLM to answer.
 - **Terminal client** (`client.py`): the same flow as the web app, built as a LangGraph workflow that runs in the terminal.
 
-The embedding model and the LLM (through Ollama) run on your own machine. The database is PostgreSQL + pgvector, either installed locally or hosted online on [Neon](https://neon.tech).
+The embedding model and the LLM are both free Hugging Face models that run inside the app itself, so no API key is needed. The database is PostgreSQL + pgvector, either installed locally or hosted online on [Neon](https://neon.tech). The web app can be deployed for free on Streamlit Community Cloud.
 
 ---
 
@@ -19,7 +19,7 @@ The embedding model and the LLM (through Ollama) run on your own machine. The da
 - Download the PDFs and split them into chunks
 - Store chunk embeddings in PostgreSQL with pgvector
 - Find the chunks closest in meaning to your question
-- Answer with a local LLM, using only the retrieved text
+- Answer with a small LLM that runs inside the app, using only the retrieved text
 - Improve the answer with your feedback, as many times as you want
 - Erase all data with one click (web app) or on exit (terminal)
 
@@ -37,7 +37,8 @@ The embedding model and the LLM (through Ollama) run on your own machine. The da
 | Text splitting | `RecursiveCharacterTextSplitter` (1000 chars, 200 overlap) |
 | Embeddings | `sentence-transformers/all-MiniLM-L6-v2` (384 dimensions, runs locally) |
 | Vector database | PostgreSQL + pgvector (local or Neon) |
-| LLM | `qwen2.5:1.5b` via Ollama (runs locally) |
+| LLM | `Qwen/Qwen2.5-0.5B-Instruct` via `HuggingFacePipeline` (runs inside the app) |
+| Deployment | Streamlit Community Cloud + Neon |
 
 ---
 
@@ -104,8 +105,7 @@ Database name: `vectordb` locally, or `neondb` on Neon. Both have the same two t
 
 ## Requirements
 
-- Python 3.11+
-- Ollama
+- Python 3.11+ (3.12 recommended)
 - Git
 - **One** of these databases:
   - **Neon** (online, free): pgvector is already included, so nothing to install
@@ -147,13 +147,14 @@ cd /d %TEMP% && set "PGROOT=C:\Program Files\PostgreSQL\18" && git clone https:/
 
 On Linux/macOS, follow the instructions in the [pgvector repo](https://github.com/pgvector/pgvector).
 
-### 3. Install Ollama and the model
+### 3. The models
 
-Install Ollama from [ollama.com](https://ollama.com), then:
+Nothing to install. The first time the app runs, it downloads two small models from Hugging Face:
 
-```powershell
-ollama pull qwen2.5:1.5b
-```
+- `sentence-transformers/all-MiniLM-L6-v2` for embeddings
+- `Qwen/Qwen2.5-0.5B-Instruct` for answers
+
+The first answer is slow while the model downloads. After that, the model stays loaded.
 
 ### 4. Create the `.env` file
 
@@ -210,6 +211,30 @@ When you exit, all papers, chunks, embeddings and PDFs are deleted.
 
 ---
 
+## Deployment (Streamlit Community Cloud)
+
+1. Use a **Neon** database (see Setup, Option A).
+2. Push the project to GitHub. `.env` stays out because of `.gitignore`.
+3. Go to [share.streamlit.io](https://share.streamlit.io), click **Create app**, and pick:
+   - **Repository:** your repo
+   - **Branch:** `main`
+   - **Main file path:** `app.py`
+4. Open **Advanced settings**:
+   - **Python version:** 3.12
+   - **Secrets** (the quotes are required):
+     ```
+     DATABASE_URL = "postgresql://USER:PASSWORD@ep-xxxx.us-east-1.aws.neon.tech/neondb?sslmode=require"
+     ```
+5. Click **Deploy**.
+
+**How it works online:**
+- `app.py` starts `server.py` with `PythonStdioTransport(..., env=dict(os.environ))`, which passes `DATABASE_URL` from the Secrets to the MCP server.
+- `research_papers/` is created on the cloud server's disk, and `clear_data` deletes it there. The disk is temporary and resets when the app restarts.
+- All visitors share one database, so **Clear all data** deletes everyone's papers.
+- The LLM runs on the server's CPU, so answers can take 20–60 seconds.
+
+---
+
 ## Testing the Tools (MCP Inspector)
 
 You can test each tool in the browser without the client or the LLM. Node.js is required.
@@ -237,7 +262,8 @@ See [`FlowChart.pdf`](FlowChart.pdf). Page 1 shows the web app flow, and page 2 
 
 ## Notes
 
-- The embedding model and the LLM both run locally, so no API key is needed.
+- The embedding model and the LLM both run inside the app, so no API key is needed and it costs nothing.
+- The LLM is very small (0.5B), so answers are short and sometimes less accurate. To use a bigger model, change `model_id` in `app.py` and `client.py`.
 - Never commit `.env`. It contains your database password and is listed in `.gitignore`.
 - The warning about `HF_TOKEN` is only about download speed for the embedding model, and it can be ignored.
 - Every tool call starts `server.py`, which first makes sure the database and tables exist. So the tables are created again automatically after `clear_data`.

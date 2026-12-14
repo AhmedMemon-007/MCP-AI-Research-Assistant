@@ -3,12 +3,17 @@ from typing import TypedDict
 from pathlib import Path
 from fastmcp import Client
 from dotenv import load_dotenv
-from langchain_ollama import ChatOllama
+from langchain_huggingface import ChatHuggingFace,HuggingFacePipeline
 from langgraph.graph import StateGraph, START, END
 
 load_dotenv()
 
-model = ChatOllama(model="qwen2.5:1.5b", temperature=0.3)
+llm = HuggingFacePipeline.from_model_id(
+    model_id="Qwen/Qwen2.5-0.5B-Instruct",
+    task="text-generation",
+    pipeline_kwargs={"max_new_tokens": 300, "return_full_text": False},
+)
+model = ChatHuggingFace(llm=llm)
 
 client = Client(Path("server.py"))  # starts server.py and talks to it
 

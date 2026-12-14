@@ -1,10 +1,11 @@
+import os
 import sys
 import asyncio
-from pathlib import Path
 import streamlit as st
 from fastmcp import Client
+from fastmcp.client.transports import PythonStdioTransport
 from dotenv import load_dotenv
-from langchain_ollama import ChatOllama
+from langchain_huggingface import ChatHuggingFace, HuggingFacePipeline
 
 load_dotenv()
 
@@ -12,13 +13,25 @@ load_dotenv()
 if sys.platform == "win32":
     asyncio.set_event_loop_policy(asyncio.WindowsProactorEventLoopPolicy())
 
-model = ChatOllama(model="qwen2.5:1.5b", temperature=0.3)
+@st.cache_resource  # load the model once, not on every click
+def load_model():
+    llm = HuggingFacePipeline.from_model_id(
+        model_id="Qwen/Qwen2.5-0.5B-Instruct",
+        task="text-generation",
+        pipeline_kwargs={"max_new_tokens": 300, "return_full_text": False},
+    )
+    return ChatHuggingFace(llm=llm)
+
+
+model = load_model()
 
 
 def call_tool(name, args):
     """Start server.py, call one tool and return its result."""
     async def run():
-        async with Client(Path("server.py")) as client:
+        # env=dict(os.environ) passes DATABASE_URL etc. to server.py
+        transport = PythonStdioTransport("server.py", env=dict(os.environ))
+        async with Client(transport) as client:
             result = await client.call_tool(name, args)
             return result.data
     return asyncio.run(run())
