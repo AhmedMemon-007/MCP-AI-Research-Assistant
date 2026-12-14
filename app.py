@@ -18,6 +18,7 @@ def load_model():
     llm = HuggingFacePipeline.from_model_id(
         model_id="Qwen/Qwen2.5-0.5B-Instruct",
         task="text-generation",
+        model_kwargs={"torch_dtype": "bfloat16"},
         pipeline_kwargs={"max_new_tokens": 300, "return_full_text": False},
     )
     return ChatHuggingFace(llm=llm)
