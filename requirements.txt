@@ -1,0 +1,16 @@
+arxiv
+fastmcp
+python-dotenv
+psycopg[binary]
+langchain-community
+langchain-text-splitters
+pypdf
+sentence-transformers
+torch
+langchain-huggingface
+langchain-classic
+langchain-chroma
+langchain-postgres
+pymupdf
+langchain-ollama
+langgraph

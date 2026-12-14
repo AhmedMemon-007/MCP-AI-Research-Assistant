@@ -1,0 +1,20 @@
+# Secrets
+.env
+
+# Virtual environment
+myenv/
+venv/
+.venv/
+
+# Python cache
+__pycache__/
+*.pyc
+
+# Downloaded papers
+research_papers/
+
+# Editor / OS files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
